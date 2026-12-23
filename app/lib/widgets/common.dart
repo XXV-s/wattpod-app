@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -288,21 +290,29 @@ class ContributorBar extends StatelessWidget {
       if (notchLabel != null && notch != null)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: FractionallySizedBox(
-            alignment: Alignment.centerLeft,
-            widthFactor: notch!,
-            // Centres the label under the notch.
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: FractionalTranslation(
-                translation: const Offset(0.5, 0),
-                child: Text(notchLabel!, style: T.caption),
-              ),
+          child: SizedBox(
+            height: MediaQuery.textScalerOf(context).scale(18),
+            child: CustomSingleChildLayout(
+              delegate: _UnderNotch(notch!),
+              child: Text(notchLabel!, style: T.caption, softWrap: false),
             ),
           ),
         ),
     ],
   );
+}
+
+/// Centres the label under the notch, but never past either end of the bar.
+class _UnderNotch extends SingleChildLayoutDelegate {
+  const _UnderNotch(this.notch);
+  final double notch;
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints c) => c.loosen();
+  @override
+  Offset getPositionForChild(Size size, Size child) =>
+      Offset((size.width * notch - child.width / 2).clamp(0, math.max(0, size.width - child.width)), 0);
+  @override
+  bool shouldRelayout(_UnderNotch old) => old.notch != notch;
 }
 
 class _BarPainter extends CustomPainter {

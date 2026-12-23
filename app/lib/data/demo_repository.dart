@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import '../domain/models.dart';
+import '../domain/tariff.dart';
 import 'repository.dart';
 
 enum DemoUsage {
@@ -46,13 +47,14 @@ class DemoRepository implements WattPodRepository {
         'Water Heater turned off',
         'From the app, in 0.9 s. Verified below 20 W.',
       ),
-      _log(
-        const Duration(hours: 9),
-        LogKind.standby,
-        'Kitchen Ring never switched off overnight',
-        'Drew at least 31 W all night (00:00–06:00).',
+      ActionLog(
+        at: _lastMorning(_now()),
+        kind: LogKind.standby,
+        title: 'Kitchen Ring never switched off overnight',
+        detail: 'Drew at least 31 W all night (00:00–06:00).',
       ),
     ]);
+    _logs.sort((a, b) => b.at.compareTo(a.at));
     _emit();
     _timer = Timer.periodic(tick, (_) => _emit());
   }
@@ -71,6 +73,7 @@ class DemoRepository implements WattPodRepository {
   Profile _profile;
   Rules _rules = const Rules();
   bool _acOn = true, _b2On = true, _present = true;
+  final _faultLoads = <Load>{};
   ControlState _state = ControlState.idle;
   DateTime? _warningSince;
 
@@ -80,6 +83,13 @@ class DemoRepository implements WattPodRepository {
   bool drift = false;
   bool failSwitchOff = false;
   bool sensorFault = false;
+
+  /// The most recent 06:05 in Malaysia, when the overnight check runs.
+  static DateTime _lastMorning(DateTime now) {
+    final my = malaysiaTime(now);
+    final at = DateTime.utc(my.year, my.month, my.day, 6, 5).subtract(const Duration(hours: 8)).toLocal();
+    return at.isAfter(now) ? at.subtract(const Duration(days: 1)) : at;
+  }
 
   ActionLog _log(Duration ago, LogKind kind, String title, String detail) =>
       ActionLog(at: _now().subtract(ago), kind: kind, title: title, detail: detail);
@@ -125,6 +135,8 @@ class DemoRepository implements WattPodRepository {
   }
 
   void _fault(Load l) {
+    if (_state != ControlState.fault) _faultLoads.clear();
+    _faultLoads.add(l);
     _state = ControlState.fault;
     final name = l == Load.airConditioner ? 'Air-Conditioner' : 'Water Heater';
     _addLog(
@@ -155,6 +167,7 @@ class DemoRepository implements WattPodRepository {
       acOn: _acOn,
       b2On: _b2On,
       faults: sensorFault ? const {'b3'} : const {},
+      faultLoads: _state == ControlState.fault ? Set.of(_faultLoads) : const {},
       warningSince: _warningSince,
     );
   }
@@ -171,6 +184,9 @@ class DemoRepository implements WattPodRepository {
       Appliance.lighting: 0.81,
     },
   );
+
+  @override
+  DateTime now() => _now();
 
   @override
   bool get isDemo => true;
@@ -201,6 +217,9 @@ class DemoRepository implements WattPodRepository {
   Future<Device?> device() async => Device(id: 'demo', code: 'WATTPOD-DEMO', mode: mode);
   @override
   Future<String> pairDevice(String code) async => throw const AppError('Turn off Demo Mode to pair a real pod.');
+
+  @override
+  Future<String> replacePodKey() async => throw const AppError('Demo Mode has no real pod.');
 
   @override
   Future<Rules> rules() async => _rules;

@@ -10,6 +10,7 @@ import 'core/theme.dart';
 import 'data/config.dart';
 import 'features/auth_consent.dart';
 import 'features/shell.dart';
+import 'features/warning_overlay.dart';
 import 'state/providers.dart';
 
 Future<void> main() async {
@@ -31,8 +32,19 @@ Future<void> main() async {
 class WattPodApp extends StatelessWidget {
   const WattPodApp({super.key});
   @override
-  Widget build(BuildContext context) =>
-      MaterialApp(title: 'WattPod', debugShowCheckedModeBanner: false, theme: buildTheme(), home: const Gate());
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'WattPod',
+    debugShowCheckedModeBanner: false,
+    theme: buildTheme(),
+    home: const Gate(),
+    // Above the navigator, so no page, sheet, dialog or message can cover the warning.
+    builder: (_, page) => Stack(
+      children: [
+        Positioned.fill(child: page!),
+        const Positioned.fill(child: WarningLayer()),
+      ],
+    ),
+  );
 }
 
 /// Sign in, then consent, then the app. There is no way past consent without ticking the box.

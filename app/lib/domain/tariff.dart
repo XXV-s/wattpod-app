@@ -20,13 +20,19 @@ double variableSen(Band band, double monthKwh) =>
     _energySen[band]! + _capacitySen + _networkSen + (monthKwh > highUseKwh ? _highUseExtraSen : 0);
 
 class Bill {
-  const Bill({required this.kwh, required this.variableRM, required this.retailRM, required this.afaRM});
-  final double kwh, variableRM, retailRM, afaRM;
+  const Bill({
+    required this.kwh,
+    required this.variableRM,
+    required this.retailRM,
+    required this.afaRM,
+    required this.totalRM,
+  });
 
-  double get totalRM => _round(variableRM + retailRM + afaRM, 2);
+  /// The total is rounded once, from the exact parts, so it can differ by a sen from the rounded parts added up.
+  final double kwh, variableRM, retailRM, afaRM, totalRM;
   bool get retailWaived => retailRM == 0;
 
-  /// Positive below the 600 kWh line, negative above it.
+  /// Positive below the 600 kWh line, negative above it. Rounded for display: use [retailWaived] to decide which side.
   double get kwhTo600 => _round(retailCliffKwh - kwh, 1);
 }
 
@@ -38,11 +44,13 @@ Bill touBill({required double peakKwh, required double offPeakKwh, double afaSen
 Bill _bill(Map<Band, double> use, double afaSen) {
   final total = use.values.fold(0.0, (a, b) => a + b);
   final sen = use.entries.fold(0.0, (a, e) => a + e.value * variableSen(e.key, total));
+  final retail = total <= retailCliffKwh ? 0.0 : retailChargeRM;
   return Bill(
     kwh: total,
     variableRM: _round(sen / 100, 2),
-    retailRM: total <= retailCliffKwh ? 0 : retailChargeRM,
+    retailRM: retail,
     afaRM: _round(total * afaSen / 100, 2),
+    totalRM: _round((sen + total * afaSen) / 100 + retail, 2),
   );
 }
 

@@ -1,6 +1,6 @@
 // The app, the local backend and the simulated pod working together, end to end.
 // Three independent parts, each with its own household, pod and browser. No argument runs all of them together.
-import { spawn } from "node:child_process";
+import { execSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -37,7 +37,7 @@ const flip = async (name, to) => {
 let a;
 try {
   await until(async () => (await asAdmin(`/rest/v1/telemetry_1s?select=id&limit=1&device_id=eq.${h.deviceId}`)).data.length, "the pod's first reading", 20000);
-  a = await App.open(env, { ...PHONE, deviceScaleFactor: 1 }); // drawing at 3x starves the local functions of CPU; screenshots.mjs covers 3x
+  a = await App.open(env, { ...PHONE, deviceScaleFactor: 1 }, { clockAheadMs: part === "warnings" ? 25000 : 0 }); // drawing at 3x starves the local functions of CPU; screenshots.mjs covers 3x
   await a.type("Email", h.email);
   await a.type("Password", h.password);
   await a.page.keyboard.press("Enter");
@@ -67,15 +67,26 @@ try {
     await flip(/^Air-Conditioner/, true);
     await until(async () => (await control("/state")).ac, "pod AC on");
 
-    await control("/fault");
-    await a.top();
-    await flip(/^Air-Conditioner/, false);
-    await a.see("FAULT — Safe State");
-    await a.shot("live-fault");
-    ok("a failed switch-off shows FAULT — Safe State");
-    await a.tap("Reset after checking");
-    await a.gone("FAULT — Safe State");
-
+    // Each load can fail while the other is healthy, whatever the pod says about its relay. Only the right one is blamed.
+    await flip(/^Water Heater/, true);
+    await until(async () => (await control("/state")).b2, "pod B2 on");
+    const blamed = async () => {
+      const top = (await a.find(/^Water Heater/, "switch")).y;
+      return [...new Set((await a.nodes()).filter((n) => n.text === "FAULT — Safe State").map((n) => (n.y < top ? "AC" : "heater")))].join();
+    };
+    for (const [query, name, want] of [["load=b1", /^Air-Conditioner/, "AC"], ["load=b1&relay=off", /^Air-Conditioner/, "AC"], ["load=b2", /^Water Heater/, "heater"]]) {
+      await control("/fault?" + query);
+      await a.top();
+      await flip(name, false);
+      await a.see("FAULT — Safe State");
+      await sleep(2500); // later readings must not move the blame
+      await a.top();
+      const got = await blamed();
+      if (got !== want) throw new Error(`fault ${query}: blamed ${got || "nothing"}, not ${want}`);
+      if (query === "load=b1") await a.shot("live-fault");
+      await a.tap("Reset after checking"); await a.gone("FAULT — Safe State");
+    }
+    ok("a failed switch-off shows FAULT — Safe State on the load that failed, and only there");
   }
   if (part === "warnings") {
     await a.tab("Control");
@@ -92,6 +103,18 @@ try {
     await a.see("Kept on — you tapped Keep On");
     ok("the warning covers every tab, Keep On reaches the pod, and it is logged");
 
+    await a.tab("Settings"); await a.tap("Read the notice", { role: "button" }); await sleep(700);
+    await control("/warning"); await a.see("Keep On (Cancel)", 5000); await sleep(500);
+    await a.tap("Keep On (Cancel)", { role: "button" }); await a.gone("Keep On (Cancel)");
+    await a.page.keyboard.press("Escape"); await sleep(700);
+    await a.tap("Licences", { role: "button" }); await sleep(1500);
+    await control("/warning"); await a.see("Keep On (Cancel)", 5000); await sleep(500);
+    await a.tap("Keep On (Cancel)", { role: "button" }); await a.gone("Keep On (Cancel)");
+    await a.page.goBack().catch(() => {});
+    await until(() => a.find("Licences", "button"), "Settings to come back");
+    ok("the warning also covers an open sheet and another page, on a device whose clock is 25 s fast");
+    await a.tab("Control");
+
     await control("/warning?sec=3");
     await a.see("Keep On (Cancel)");
     await a.gone("Keep On (Cancel)");
@@ -105,8 +128,9 @@ try {
     await a.tab("Breakdown");
     await a.see("Self-labelling commissioning active");
     await asAdmin(`/rest/v1/devices?id=eq.${h.deviceId}`, { method: "PATCH", body: { operating_mode: "NILM_STEADY_STATE" } });
+    await a.see("Disaggregated from the mains sensor alone"); // a mode change on its own must arrive too
     await asAdmin(`/rest/v1/nilm_model_status?device_id=eq.${h.deviceId}`, { method: "PATCH", body: model });
-    await a.see("Disaggregated from the mains sensor alone"); await a.see("new appliance detected");
+    await a.see("new appliance detected");
     await a.see(/By appliance/i);
     await a.shotAll("live-breakdown");
     ok("model state and drift arrive live");
@@ -142,9 +166,12 @@ try {
       if (r.data.length !== 0) left[t] = r.data;
     }
     if (Object.keys(left).length) throw new Error("rows left: " + JSON.stringify(left).slice(0, 300));
+    const traces = execSync(`docker exec -i supabase_db_wattpod-app psql -U postgres -tA`, { encoding: "utf8", input:
+      `select (select count(*) from auth.audit_log_entries where payload::text like '%${h.userId}%' or payload::text like '%${h.email}%') + (select count(*) from auth.users where id = '${h.userId}');` }).trim();
+    if (traces !== "0") throw new Error("the login's history is still stored: " + traces);
     const again = await call("/auth/v1/token?grant_type=password", { method: "POST", body: { email: h.email, password: h.password } });
     if (again.status === 200) throw new Error("the login still works");
-    ok("deleting the account leaves no rows and no login");
+    ok("deleting the account leaves no rows, no login and no sign-in history");
   }
   // Logging out a login that was just deleted is refused by the server, and the library ignores that by design.
   if (part === "data") a.errors = a.errors.filter((e) => !/403 .*\/auth\/v1\/logout\?scope=local$/.test(e));

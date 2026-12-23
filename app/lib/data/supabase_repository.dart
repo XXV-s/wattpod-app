@@ -22,6 +22,24 @@ class SupabaseRepository implements WattPodRepository {
   Device? _device;
   Reading? _last;
   DateTime? _warningSince;
+  Duration _serverAhead = Duration.zero;
+  DateTime? _clockChecked;
+
+  @override
+  DateTime now() => DateTime.now().add(_serverAhead);
+
+  /// Measures how far the server's clock is from this device's, to within the time one request takes.
+  Future<void> _checkClock() async {
+    try {
+      final sent = DateTime.now();
+      final server = DateTime.parse(await _db.rpc('server_time') as String);
+      final back = DateTime.now();
+      _serverAhead = server.difference(sent.add(back.difference(sent) ~/ 2));
+      _clockChecked = back;
+    } catch (_) {
+      // Offline. The next tick tries again.
+    }
+  }
 
   String get _uid => _db.auth.currentUser!.id;
 
@@ -82,10 +100,14 @@ class SupabaseRepository implements WattPodRepository {
         callback: (_) => _refreshModel(),
       )
       ..subscribe();
-    _latest(id);
+    _checkClock().then((_) => _latest(id));
     // If the live connection drops, keep the screen honest by asking directly.
-    _catchUp = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (_last == null || DateTime.now().difference(_last!.at).inSeconds > 4) _latest(id);
+    _catchUp = Timer.periodic(const Duration(seconds: 5), (_) async {
+      final stale = _last == null || now().difference(_last!.at).inSeconds.abs() > 4;
+      final checked = _clockChecked;
+      // The device's clock can also be changed while the app is open.
+      if (stale || checked == null || DateTime.now().difference(checked).inSeconds.abs() > 60) await _checkClock();
+      if (stale) await _latest(id);
     });
   }
 
@@ -131,6 +153,10 @@ class SupabaseRepository implements WattPodRepository {
       faults: {
         for (final e in faults.entries)
           if (e.value == true) e.key,
+      },
+      faultLoads: {
+        for (final b in r['fault_loads'] as List<dynamic>? ?? const [])
+          b == 'b2' ? Load.waterHeater : Load.airConditioner,
       },
       warningSince: _warningSince,
     );
@@ -275,6 +301,10 @@ class SupabaseRepository implements WattPodRepository {
   });
 
   @override
+  Future<String> replacePodKey() =>
+      _guard(() async => await _db.rpc('replace_device_key', params: {'p_device': await _deviceId()}) as String);
+
+  @override
   Future<Rules> rules() => _guard(() async {
     final r = await _db.from('automation_rules').select().eq('device_id', await _deviceId()).single();
     return Rules(
@@ -379,6 +409,7 @@ class SupabaseRepository implements WattPodRepository {
         .insert({'device_id': await _deviceId(), 'command': command, 'payload': payload})
         .select('id')
         .single();
+    // The server drops a command the pod has not collected within 10 seconds, so it cannot fire after this gives up.
     final deadline = DateTime.now().add(const Duration(seconds: 12));
     while (DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(const Duration(milliseconds: 400));

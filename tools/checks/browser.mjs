@@ -24,13 +24,15 @@ export async function launch() {
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const chrome = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+  // Uses the graphics chip, as a real browser does. Drawing in software (SOFTWARE_GL=1, for a PC without one)
+  // takes so much CPU that it freezes the simulated pod and spoils every timing.
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: process.env.SOFTWARE_GL ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : ["--use-angle=d3d11", "--enable-gpu"] });
   return { browser, url: `http://127.0.0.1:${server.address().port}/`, close: async () => { await browser.close(); server.close(); } };
 }
 
 export class App {
   /** A fresh browser profile, so nothing carries over between checks. */
-  static async open(env, viewport = PHONE, { offline = false } = {}) {
+  static async open(env, viewport = PHONE, { offline = false, clockAheadMs = 0 } = {}) {
     const context = await env.browser.createBrowserContext();
     const page = await context.newPage();
     const a = new App();
@@ -44,6 +46,10 @@ export class App {
       if (!host.startsWith("127.0.0.1")) a.outside.push(r.url());
       return offline ? r.abort() : r.continue();
     });
+    if (clockAheadMs) await page.evaluateOnNewDocument((ms) => {
+      const Real = Date;
+      globalThis.Date = class extends Real { constructor(...a) { a.length ? super(...a) : super(Real.now() + ms); } static now() { return Real.now() + ms; } };
+    }, clockAheadMs);
     await page.setViewport(viewport);
     await page.goto(env.url);
     await page.waitForSelector("flt-semantics", { timeout: 30000 });

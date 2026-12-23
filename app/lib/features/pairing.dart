@@ -37,11 +37,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (key == null) return;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _KeyDialog(code: code, deviceKey: key!),
-    );
+    await showPodKey(context, code, key!);
     if (!mounted) return;
     ref
       ..invalidate(deviceProvider)
@@ -90,6 +86,12 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
   );
 }
 
+Future<void> showPodKey(BuildContext context, String code, String key) => showDialog<void>(
+  context: context,
+  barrierDismissible: false,
+  builder: (_) => _KeyDialog(code: code, deviceKey: key),
+);
+
 class _KeyDialog extends StatelessWidget {
   const _KeyDialog({required this.code, required this.deviceKey});
   final String code, deviceKey;
@@ -102,7 +104,10 @@ class _KeyDialog extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Copy this into the firmware for $code. It is shown once and cannot be recovered.', style: T.body2),
+          Text(
+            'Copy this into the firmware for $code. It is shown once. If you lose it, make a new one in Settings.',
+            style: T.body2,
+          ),
           const SizedBox(height: 14),
           SelectableText(deviceKey, style: T.body.copyWith(color: C.sky)),
           const SizedBox(height: 14),

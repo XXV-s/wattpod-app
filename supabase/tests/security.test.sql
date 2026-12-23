@@ -1,7 +1,7 @@
 -- Signed in as B, none of A's rows may be read or changed, in any table.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(49);
+select plan(61);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'a@wattpod.test'),
@@ -70,6 +70,15 @@ select throws_ok($$insert into public.device_commands (device_id, command, statu
 select throws_ok($$select public.ingest_reading('hash-b', '{}')$$, '42501', null, 'the app cannot call ingest_reading');
 select throws_ok($$select public.ack_command('hash-b', 'TEST-B', gen_random_uuid(), 'ACKED', null)$$, '42501', null, 'the app cannot call ack_command');
 select throws_ok('select public.purge_expired()', '42501', null, 'the app cannot run retention');
+select throws_ok('select public.' || f, '42501', null, 'the app cannot call ' || f) from (values
+  ('rollup_15m()'), ('check_standby()'), ('mark_offline()'), ('log_fault(null, null, ''x'', ''x'')'),
+  ('erase_account(''bbbbbbbb-0000-0000-0000-000000000002'')')) t(f);
+select throws_ok($$update public.device_commands set status = 'VERIFIED'$$, '42501', null, 'the app cannot change a command''s result');
+select throws_ok($$insert into public.action_logs (device_id, user_id, category, title) values ('bbbbbbbb-0000-0000-0000-0000000000d2', 'bbbbbbbb-0000-0000-0000-000000000002', 'FAULT', 'x')$$, '42501', null, 'the app cannot forge an action log');
+select throws_ok($$select public.replace_device_key('aaaaaaaa-0000-0000-0000-0000000000d1')$$, '42501', null, 'B cannot replace the key of A''s pod');
+select matches(public.replace_device_key('bbbbbbbb-0000-0000-0000-0000000000d2'), '^[0-9a-f]{48}$', 'B can replace the key of their own pod');
+select throws_ok($$insert into public.device_commands (device_id, command, payload) values ('bbbbbbbb-0000-0000-0000-0000000000d2', 'RELAY_OFF', '{"branch":"b1"}')$$, '23514', null, 'the relay never switches the air-conditioner');
+select throws_ok($$insert into public.device_commands (device_id, command, payload) values ('bbbbbbbb-0000-0000-0000-0000000000d2', 'SYNC_RULES', jsonb_build_object('x', repeat('y', 400)))$$, '23514', null, 'a command cannot carry a large payload');
 select throws_ok($$insert into public.device_commands (device_id, command) values ('bbbbbbbb-0000-0000-0000-0000000000d2', 'RELAY_OFF')$$, '23514', null, 'a relay command must name its branch');
 
 -- And the things they should be able to do work.
@@ -81,6 +90,7 @@ select is(pg_temp.affected($$update public.profiles set tariff_mode = 'TOU'$$), 
 set local role anon;
 select throws_ok('select count(*) from public.profiles', '42501', null, 'signed-out visitors cannot read profiles');
 select throws_ok('select count(*) from public.telemetry_1s', '42501', null, 'signed-out visitors cannot read telemetry');
+select throws_ok($$select public.replace_device_key('bbbbbbbb-0000-0000-0000-0000000000d2')$$, '42501', null, 'signed-out visitors cannot replace a key');
 select throws_ok($$select public.register_device('TEST-C')$$, '42501', null, 'signed-out visitors cannot pair a pod');
 
 select * from finish();

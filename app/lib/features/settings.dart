@@ -14,6 +14,7 @@ import '../state/location.dart';
 import '../state/providers.dart';
 import '../widgets/common.dart';
 import 'auth_consent.dart';
+import 'pairing.dart';
 import 'shell.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -25,8 +26,8 @@ class SettingsScreen extends ConsumerWidget {
       header: const ScreenHeader('Privacy & Settings'),
       cards: [
         const _TariffCard(),
-        const _DemoCard(),
         const _GeofenceCard(),
+        const _DemoCard(),
         if (paired) const _TrialCard(),
         const _PrivacyCard(),
         const _AccountCard(),
@@ -537,6 +538,31 @@ class _PrivacyCardState extends ConsumerState<_PrivacyCard> {
 
 class _AccountCard extends ConsumerWidget {
   const _AccountCard();
+
+  Future<void> _replaceKey(BuildContext context, WidgetRef ref, Device device) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: C.surface,
+        title: Text('Replace the pod key?', style: T.title),
+        content: Text(
+          'The old key stops working straight away, and the pod stays offline until its firmware has the new one. '
+          'Your history is kept.',
+          style: T.body2,
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep the old key')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Replace key')),
+        ],
+      ),
+    );
+    if (sure != true || !context.mounted) return;
+    String? key;
+    await attempt(context, () async => key = await ref.read(repoProvider).replacePodKey());
+    if (key == null || !context.mounted) return;
+    await showPodKey(context, device.code, key!);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.watch(repoProvider);
@@ -562,6 +588,8 @@ class _AccountCard extends ConsumerWidget {
                     await ref.read(sessionProvider.notifier).signOut();
                   }),
                 ),
+              if (device != null && !repo.isDemo)
+                QuietButton('Replace pod key', onPressed: () => _replaceKey(context, ref, device)),
               QuietButton(
                 'Licences',
                 onPressed: () => showLicensePage(context: context, applicationName: 'WattPod'),

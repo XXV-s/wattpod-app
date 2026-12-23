@@ -100,7 +100,7 @@ class _Vitals extends ConsumerWidget {
     final gap = bill?.kwhTo600;
     final gapColor = gap == null
         ? C.text2
-        : gap < 0
+        : !bill!.retailWaived
         ? C.alert
         : gap < 60
         ? C.caution
@@ -121,9 +121,9 @@ class _Vitals extends ConsumerWidget {
           'Cliff',
           gap == null
               ? '–'
-              : gap >= 0
+              : bill!.retailWaived
               ? '${gap.round()} left'
-              : '${-gap.round()} over',
+              : '${gap.abs().round()} over',
           Icons.stairs_outlined,
           gapColor,
           (bill?.kwh ?? 0) / retailCliffKwh,
@@ -265,7 +265,7 @@ class _Hero extends ConsumerWidget {
         ? 'The air-conditioner is using $share% of your power right now.'
         : 'The air-conditioner is off.';
     if (bill == null) return ('Reading your home', line);
-    if (bill.kwhTo600 < 0) return ('Heading over the 600 line', line);
+    if (!bill.retailWaived) return ('Heading over the 600 line', line);
     if (bill.kwhTo600 < 60) return ('Close to the 600 line', line);
     return ('Steady & under cliff', line);
   }
@@ -296,7 +296,7 @@ class _MonthCard extends ConsumerWidget {
   Widget _body(MonthSummary m, Profile p) {
     final now = m.billSoFar(p), end = m.projectedBill(p);
     final gap = end.kwhTo600;
-    final over = gap < 0;
+    final over = !end.retailWaived;
     final color = over
         ? C.alert
         : gap < 60
@@ -305,7 +305,7 @@ class _MonthCard extends ConsumerWidget {
     final top = end.kwh > 760 ? end.kwh * 1.08 : 800.0;
     final title = over ? 'Over the 600 kWh line' : 'Below the 600 kWh line';
     final text = over
-        ? 'Projected ${grouped(-gap, 1)} kWh over the 600 kWh line — triggers RM 10.00 retail charge.'
+        ? 'Projected ${grouped(gap.abs(), 1)} kWh over the 600 kWh line — triggers RM 10.00 retail charge.'
         : '${grouped(gap, 1)} kWh below the 600 kWh line. Stay under it and the RM 10.00 monthly retail charge is waived.';
     Widget figure(String name, double k, double cost) => Expanded(
       child: Column(

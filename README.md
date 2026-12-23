@@ -87,15 +87,16 @@ breaks offline use and the "no third parties" statement in the privacy notice.
 ## Connect the real ESP32
 
 1. In the app, sign in, enter the pod's code (capitals, digits and dashes, such as `WATTPOD-G10-001`) and copy the key.
-   It is shown once. The database keeps only a hash of it.
+   It is shown once, and the database keeps only a hash of it. If it is lost, use **Settings > Replace pod key**.
 2. Put the code, the key and the project address in the firmware's private settings file, not in the sketch itself.
 3. Once a second, `POST` to `<address>/functions/v1/ingest-telemetry` with the headers `Content-Type: application/json`
    and `x-device-key: <key>`, and the PRD section 5 body. Any field not in the contract is refused.
 4. The reply holds `commands`, `geofence_status` and `rules`. Carry out each command once, and remember its `id`, because
-   it is sent again until it is acknowledged.
+   it is sent again until it is acknowledged. A command not acknowledged within 10 seconds is dropped.
 5. `POST` the result to `<address>/functions/v1/ack-command`:
    `{"device_code": "...", "command_id": "...", "status": "VERIFIED", "load_w": 2}`. Use `VERIFIED` when the load has
-   dropped below 20 W, `FAILED` when it has not, and `ACKED` for commands with nothing to verify.
+   dropped below 20 W, `FAILED` when it has not, and `ACKED` for commands with nothing to verify. The server checks
+   `load_w` itself: `VERIFIED` at 20 W or more is recorded as a failure.
 6. If an upload fails, carry on with the next one. `kwh` is a running total, so a missed second loses no energy.
 
 `tools/device_sim.mjs` does all of this in about 100 lines and is the reference to copy.
@@ -105,7 +106,9 @@ breaks offline use and the "no third parties" statement in the privacy notice.
 - **Wire a second relay input for Branch 2.** The build guide wires only IN1 to GPIO6. The PRD wants a Water Heater switch
   on Branch 2, so a second input and a free GPIO are needed. It switches the whole kitchen circuit, not only the heater.
   Mains work belongs to the competent person on the bench rig.
-- **Read `payload.branch`** (`b1` or `b2`) on `RELAY_ON` and `RELAY_OFF`. The command name does not say which load it means.
+- **Read `payload.branch`** on `RELAY_ON` and `RELAY_OFF`. It is always `b2`; refuse anything else.
+- **After a failed switch-off,** send `FAULT_SAFE_STATE` until `RESET_RELAY` arrives, and acknowledge the command as
+  `FAILED`. The server uses that and the power readings to work out which load to show as faulty.
 - **Send `relay_b2_on`** (true or false) with each reading. Until then the app judges Branch 2 by its power.
 - **Switch the air-conditioner by infrared** (`IR_AC_ON`, `IR_AC_OFF`), never through the hobby relay.
 
@@ -137,6 +140,7 @@ before leaving a pod running.
 
 Not tested yet, because it needs equipment this was not built on:
 
+- The Android build, which needs the Android SDK licences accepted (`flutter doctor --android-licenses`).
 - iOS, which needs a Mac.
 - Home and Away detection on a real phone with the app closed.
 - Everything on the real pod: switching time, a 24-hour run, a packet capture showing that no waveform leaves the pod,

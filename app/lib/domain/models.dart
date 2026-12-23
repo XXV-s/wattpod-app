@@ -32,6 +32,7 @@ class Reading {
     this.acOn = true,
     this.b2On,
     this.faults = const {},
+    this.faultLoads = const {},
     this.warningSince,
   });
 
@@ -45,6 +46,9 @@ class Reading {
 
   /// Any of `b1`, `b2`, `b3`, `main` whose sensor could not be read.
   final Set<String> faults;
+
+  /// The loads that did not switch off. Only ever set in [ControlState.fault].
+  final Set<Load> faultLoads;
   final DateTime? warningSince;
 
   double watts(Load l) => l == Load.airConditioner ? b1 : b2;

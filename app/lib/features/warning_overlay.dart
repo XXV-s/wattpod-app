@@ -7,7 +7,19 @@ import '../state/providers.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
 
-/// The 60-second vacancy warning. It sits above every tab for as long as the
+/// Shows the warning over the whole app, once someone is signed in and has consented.
+class WarningLayer extends ConsumerWidget {
+  const WarningLayer({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(sessionProvider) == null || !(ref.watch(profileProvider).value?.consented ?? false)) {
+      return const SizedBox.shrink();
+    }
+    return const Material(type: MaterialType.transparency, child: WarningOverlay());
+  }
+}
+
+/// The 60-second vacancy warning. It sits above everything for as long as the
 /// pod reports WARNING, and only goes away when the pod itself says so.
 class WarningOverlay extends ConsumerStatefulWidget {
   const WarningOverlay({super.key});

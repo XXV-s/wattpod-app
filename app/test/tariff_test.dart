@@ -39,6 +39,16 @@ void main() {
     expect(standardBill(500, afaSen: -2).totalRM, 212.15);
   });
 
+  test('the total is rounded once, as in PRD 3.3', () {
+    expect(standardBill(1, afaSen: 0.37).totalRM, 0.45); // 0.4443 + 0.0037; the rounded parts would give 0.44
+  });
+
+  test('just over the line, the display rounds to zero but the charge applies', () {
+    final b = standardBill(600.04);
+    expect(b.kwhTo600, 0);
+    expect(b.retailWaived, isFalse);
+  });
+
   test('ToU bill uses each band and the combined total for thresholds', () {
     final b = touBill(peakKwh: 200, offPeakKwh: 300);
     expect(b.variableRM, 217.33); // 200 x 0.4592 + 300 x 0.4183

@@ -202,7 +202,7 @@ class _ConfidenceCard extends StatelessWidget {
           ? 'Optimal'
           : f1 == 0
           ? null
-          : 'As residual',
+          : 'Reported as Residual',
       tagColor: color,
       fraction: f1,
       color: color,

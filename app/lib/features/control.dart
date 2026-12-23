@@ -68,12 +68,12 @@ class _LoadCardState extends ConsumerState<LoadCard> {
     final online = ref.watch(onlineProvider);
     final ac = widget.load == Load.airConditioner;
     final on = _wanted ?? (r?.isOn(widget.load) ?? false);
-    final fault = r?.state == ControlState.fault;
+    final fault = r?.faultLoads.contains(widget.load) ?? false;
     final (tag, color) = r == null || !online
         ? ('Pod offline', C.text2)
         : _wanted != null
         ? (_wanted! ? 'Turning on…' : 'Turning off…', C.sky)
-        : fault && on
+        : fault
         ? ('FAULT — Safe State', C.alert)
         : on
         ? ('On', C.text)
@@ -82,7 +82,7 @@ class _LoadCardState extends ConsumerState<LoadCard> {
         : ('Off, still drawing ${watts(r.watts(widget.load))}', C.caution);
 
     return WCard(
-      tint: fault && on ? C.alert : null,
+      tint: fault ? C.alert : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -127,7 +127,7 @@ class _LoadCardState extends ConsumerState<LoadCard> {
               padding: const EdgeInsets.only(top: 12),
               child: Text(_problem!, style: T.body.copyWith(color: C.caution)),
             ),
-          if (fault && on)
+          if (fault)
             Padding(
               padding: const EdgeInsets.only(top: 14),
               child: QuietButton(

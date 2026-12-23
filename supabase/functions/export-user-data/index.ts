@@ -1,4 +1,5 @@
-import { cors, json, signedIn } from "../_shared/http.ts";
+import { signedIn } from "../_shared/http.ts";
+import { cors, json } from "../_shared/json.ts";
 import { toCsv } from "../_shared/csv.ts";
 
 const PAGE = 1000;

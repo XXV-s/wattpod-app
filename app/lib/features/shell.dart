@@ -11,7 +11,6 @@ import 'control.dart';
 import 'pairing.dart';
 import 'settings.dart';
 import 'today.dart';
-import 'warning_overlay.dart';
 
 class Shell extends ConsumerStatefulWidget {
   const Shell({super.key});
@@ -47,7 +46,6 @@ class _ShellState extends ConsumerState<Shell> {
               child: PillNav(index: _tab, onTap: (i) => setState(() => _tab = i)),
             ),
           ),
-          const Positioned.fill(child: WarningOverlay()),
         ],
       ),
     );

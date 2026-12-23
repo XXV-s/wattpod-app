@@ -10,6 +10,9 @@ abstract class WattPodRepository {
   /// Shown on the settings screen: the signed-in address, or a demo label.
   String get accountLabel;
 
+  /// The time on the clock that stamps the readings. The phone's own clock may be wrong.
+  DateTime now();
+
   /// One reading a second while the pod is online.
   Stream<Reading> readings();
   Stream<List<ActionLog>> actions();
@@ -23,6 +26,9 @@ abstract class WattPodRepository {
 
   /// Pairs a pod and returns its key, which is shown once and never again.
   Future<String> pairDevice(String code);
+
+  /// Makes a new key for the paired pod. The old one stops working.
+  Future<String> replacePodKey();
 
   Future<Rules> rules();
   Future<void> saveRules(Rules r);

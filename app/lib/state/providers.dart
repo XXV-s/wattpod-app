@@ -91,8 +91,7 @@ final repoProvider = NotifierProvider<RepoNotifier, WattPodRepository>(RepoNotif
 /// Signing out clears the session one frame before the screens go, so they keep the last household until then.
 class RepoNotifier extends Notifier<WattPodRepository> {
   @override
-  WattPodRepository build() =>
-      ref.watch(sessionProvider) ?? stateOrNull ?? (throw StateError('no household is open'));
+  WattPodRepository build() => ref.watch(sessionProvider) ?? stateOrNull ?? (throw StateError('no household is open'));
 }
 
 final readingProvider = StreamProvider<Reading>((ref) => ref.watch(repoProvider).readings());
@@ -176,7 +175,7 @@ final clockProvider = StreamProvider<DateTime>(
 final onlineProvider = Provider<bool>((ref) {
   ref.watch(clockProvider);
   final r = ref.watch(readingProvider).value;
-  return r != null && DateTime.now().difference(r.at).inSeconds < 10;
+  return r != null && ref.watch(repoProvider).now().difference(r.at).inSeconds < 10;
 });
 
 /// How the household is doing, which sets the colour of the hero and its words.
