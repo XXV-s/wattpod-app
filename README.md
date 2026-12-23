@@ -65,6 +65,7 @@ key. Make your own signing key before giving it to anyone outside the team.
 |---|---|---|
 | `cd app; flutter analyze; flutter test` | Tariff reference bills, ToU boundaries, projection, sign-out | Flutter |
 | `npm run check:demo` | Demo Mode with the network blocked | A web build |
+| `npm run check:responsive` | Widths from 320 to 1440 px, headings, keyboard use and focus rings | A web build |
 | `npm run screenshots` | Every screen at both sizes, saved in `shots/` for a person to look at | A web build |
 | `npm run test:db` | Row-level security, rollup and retention jobs | Backend |
 | `npm run check:contract` | What the pod functions accept and refuse | Backend |

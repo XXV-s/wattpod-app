@@ -61,7 +61,7 @@ export class App {
     return this.page.evaluate(() => {
       const out = [];
       const walk = (n) => {
-        for (const e of n.querySelectorAll("flt-semantics, input, textarea, flt-semantics span")) {
+        for (const e of n.querySelectorAll("flt-semantics, h1, h2, input, textarea, flt-semantics span")) {
           const own = [...e.childNodes].filter((c) => c.nodeType === 3 || c.nodeName === "SPAN").map((c) => c.textContent).join("");
           const text = (e.getAttribute("aria-label") || own || "").trim();
           const b = e.getBoundingClientRect();

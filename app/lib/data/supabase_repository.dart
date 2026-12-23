@@ -102,12 +102,16 @@ class SupabaseRepository implements WattPodRepository {
       ..subscribe();
     _checkClock().then((_) => _latest(id));
     // If the live connection drops, keep the screen honest by asking directly.
+    var missed = true;
     _catchUp = Timer.periodic(const Duration(seconds: 5), (_) async {
       final stale = _last == null || now().difference(_last!.at).inSeconds.abs() > 4;
       final checked = _clockChecked;
       // The device's clock can also be changed while the app is open.
       if (stale || checked == null || DateTime.now().difference(checked).inSeconds.abs() > 60) await _checkClock();
       if (stale) await _latest(id);
+      // Anything else that changed while the connection was down was missed too. Ask once more after it is back.
+      if (stale || missed) await Future.wait([_refreshActions(), _refreshModel()]);
+      missed = stale;
     });
   }
 

@@ -8,6 +8,7 @@
     "pod": "node tools/device_sim.mjs",
     "test:db": "supabase test db",
     "check:demo": "node tools/checks/demo.mjs",
+    "check:responsive": "node tools/checks/responsive.mjs",
     "check:live": "node tools/checks/live.mjs",
     "check:contract": "node tools/checks/contract.mjs",
     "check:isolation": "node tools/checks/isolation.mjs",

@@ -41,15 +41,19 @@ class _SplineChartState extends State<SplineChart> {
               style: T.caption.copyWith(color: picked == null ? C.text2 : C.sky),
             ),
             const SizedBox(height: 8),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onHorizontalDragStart: (d) => scrub(d.localPosition),
-              onHorizontalDragUpdate: (d) => scrub(d.localPosition),
-              onHorizontalDragEnd: (_) => setState(() => _x = null),
-              onTapDown: (d) => scrub(d.localPosition),
-              child: Semantics(
-                label: 'Power over the last 60 minutes, peak ${watts(high)}',
-                child: CustomPaint(size: Size(box.maxWidth, 120), painter: _SplinePainter(pts, picked)),
+            MouseRegion(
+              onHover: (e) => scrub(e.localPosition),
+              onExit: (_) => setState(() => _x = null),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragStart: (d) => scrub(d.localPosition),
+                onHorizontalDragUpdate: (d) => scrub(d.localPosition),
+                onHorizontalDragEnd: (_) => setState(() => _x = null),
+                onTapDown: (d) => scrub(d.localPosition),
+                child: Semantics(
+                  label: 'Power over the last 60 minutes, peak ${watts(high)}',
+                  child: CustomPaint(size: Size(box.maxWidth, 120), painter: _SplinePainter(pts, picked)),
+                ),
               ),
             ),
             const SizedBox(height: 8),

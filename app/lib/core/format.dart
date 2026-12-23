@@ -1,6 +1,11 @@
 import '../domain/tariff.dart';
 
 String watts(double w) => w >= 1000 ? '${(w / 1000).toStringAsFixed(2)} kW' : '${w.round()} W';
+
+/// Keeps a number and its unit on the same line.
+String unbroken(String s) => s
+    .replaceAllMapped(RegExp(r'(\d) (kWh|kW|W|min|sen|s)\b'), (m) => '${m[1]}\u00A0${m[2]}')
+    .replaceAll('RM ', 'RM\u00A0');
 String rm(double v) => 'RM ${grouped(v, 2)}';
 String kwh(double v) => '${grouped(v, 1)} kWh';
 String percent(double part, double whole) => whole <= 0 ? '0%' : '${(part / whole * 100).round()}%';

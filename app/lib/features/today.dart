@@ -118,12 +118,16 @@ class _Vitals extends ConsumerWidget {
           onBill,
         ),
         _Vital(
-          'Cliff',
+          gap == null
+              ? 'Cliff'
+              : bill!.retailWaived
+              ? 'Below cliff'
+              : 'Over cliff',
           gap == null
               ? '–'
               : bill!.retailWaived
-              ? '${gap.round()} left'
-              : '${gap.abs().round()} over',
+              ? '${gap.round()} kWh'
+              : '${gap.abs().round()} kWh',
           Icons.stairs_outlined,
           gapColor,
           (bill?.kwh ?? 0) / retailCliffKwh,
@@ -160,31 +164,52 @@ class _Vital extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-    child: Semantics(
-      button: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Column(
-            children: [
-              ProgressRing(
-                fraction: fraction,
-                color: color,
-                size: 54,
-                stroke: 3,
-                child: Icon(icon, size: 21, color: color),
-              ),
-              const SizedBox(height: 6),
-              FittedBox(child: Text(value, style: T.label)),
-              Text(name, style: T.caption),
-            ],
-          ),
+    child: Tappable(
+      radius: 22,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(
+          children: [
+            ProgressRing(
+              fraction: fraction,
+              color: color,
+              size: 54,
+              stroke: 3,
+              child: Icon(icon, size: 21, color: color),
+            ),
+            const SizedBox(height: 6),
+            FittedBox(child: Text(value, style: T.label)),
+            Text(name, style: T.caption, textAlign: TextAlign.center),
+          ],
         ),
       ),
     ),
   );
+}
+
+/// The number leads and its unit follows quietly.
+class _Power extends StatelessWidget {
+  const _Power(this.w, this.color);
+  final double? w;
+  final Color color;
+  @override
+  Widget build(BuildContext context) {
+    final [number, ...unit] = (w == null ? '–' : watts(w!)).split(' ');
+    return Text.rich(
+      TextSpan(
+        text: number,
+        children: [
+          for (final u in unit)
+            TextSpan(
+              text: ' $u',
+              style: T.title.copyWith(color: C.text2),
+            ),
+        ],
+      ),
+      style: T.hero.copyWith(color: color),
+    );
+  }
 }
 
 class _Hero extends ConsumerWidget {
@@ -223,19 +248,20 @@ class _Hero extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(r == null ? '–' : watts(r.main), style: T.hero.copyWith(color: online ? C.text : C.text2)),
+                _Power(r?.main, online ? C.text : C.text2),
                 const SizedBox(height: 2),
                 Text(online ? 'right now' : 'last reading', style: T.caption),
               ],
             ),
           ),
           const SizedBox(height: 18),
+          Pill('$bandName  ·  $sen sen', color: band == Band.peak ? C.caution : C.text),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             alignment: WrapAlignment.center,
             children: [
-              Pill('$bandName  ·  $sen sen', color: band == Band.peak ? C.caution : C.text),
               Pill(r?.present ?? true ? 'Room Occupied' : 'Vacant', icon: Icons.sensors),
               Pill(switch (p.geofence) {
                 Geofence.home => 'Home',
@@ -247,7 +273,11 @@ class _Hero extends ConsumerWidget {
           const SizedBox(height: 18),
           Text(verdict, style: T.title, textAlign: TextAlign.center),
           const SizedBox(height: 6),
-          Text(line, style: T.body2, textAlign: TextAlign.center),
+          // Narrow enough to break into two even lines on a phone.
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 270),
+            child: Text(line, style: T.body2, textAlign: TextAlign.center),
+          ),
         ],
       ),
     );
@@ -341,7 +371,7 @@ class _MonthCard extends ConsumerWidget {
         const SizedBox(height: 16),
         Text(title, style: T.title),
         const SizedBox(height: 6),
-        Text(text, style: T.body2),
+        Text(unbroken(text), style: T.body2),
         const SizedBox(height: 12),
         Pill(
           over ? 'RM 10.00 triggered' : 'RM 10.00 waived',

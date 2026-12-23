@@ -99,7 +99,7 @@ class _WarningOverlayState extends ConsumerState<WarningOverlay> {
             tween: Tween<double>(begin: 1, end: 0),
             duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 300),
             curve: Curves.easeOutBack,
-            builder: (_, v, child) => Transform.translate(offset: Offset(0, 220 * v), child: child),
+            builder: (_, v, child) => Transform.translate(offset: Offset(0, 24 + 220 * v), child: child),
             child: Semantics(
               liveRegion: true,
               container: true,
@@ -117,7 +117,8 @@ class _WarningOverlayState extends ConsumerState<WarningOverlay> {
                 child: SafeArea(
                   top: false,
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 32, 24, 20),
+                    // The last 24 px sit below the screen, so the spring never lifts the sheet off the edge.
+                    padding: const EdgeInsets.fromLTRB(24, 32, 24, 44),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -129,7 +130,11 @@ class _WarningOverlayState extends ConsumerState<WarningOverlay> {
                           child: Text('$left s', style: T.hero),
                         ),
                         const SizedBox(height: 24),
-                        Text('Air-Conditioner turning off soon', style: T.title, textAlign: TextAlign.center),
+                        // Breaks evenly on a phone instead of leaving one word behind.
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width < 480 ? 250 : 480),
+                          child: Text('Air-Conditioner turning off soon', style: T.title, textAlign: TextAlign.center),
+                        ),
                         const SizedBox(height: 8),
                         Text(
                           'Room empty ${rules.timeoutMin} min  ·  Phone away',

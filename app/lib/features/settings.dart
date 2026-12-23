@@ -211,6 +211,7 @@ class _GeofenceCardState extends ConsumerState<_GeofenceCard> {
             max: 1000,
             divisions: 19,
             label: '${(_drag ?? p.radiusM).round()} m',
+            semanticFormatterCallback: (v) => 'Home radius ${v.round()} metres',
             onChanged: (v) => setState(() => _drag = v),
             onChangeEnd: (v) async {
               await save(p.copyWith(radiusM: v.round()));
@@ -480,23 +481,24 @@ class _PrivacyCardState extends ConsumerState<_PrivacyCard> {
           const SizedBox(height: 14),
           for (final (k, v) in [
             ('Data Protection Officer', 'Talal Hashem'),
-            ('Stored in', 'Singapore (ap-southeast-1)'),
+            ('Stored in', 'Singapore\n(ap-southeast-1)'),
             ('Breach policy', 'Reported within 72 hours'),
-            ('Readings kept', '7 days, summaries 13 months'),
+            ('Readings kept', '7 days'),
+            ('Summaries kept', '13 months'),
             if (p?.consentedAt != null) ('You consented', dayMonth(p!.consentedAt!)),
           ])
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(flex: 2, child: Text(k, style: T.body2)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 3,
-                    child: Text(v, style: T.body, textAlign: TextAlign.end),
-                  ),
-                ],
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
+                  children: [
+                    Text(k, style: T.body2),
+                    Text(v, style: T.body, textAlign: TextAlign.end),
+                  ],
+                ),
               ),
             ),
           const SizedBox(height: 6),

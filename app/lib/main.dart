@@ -12,9 +12,11 @@ import 'features/auth_consent.dart';
 import 'features/shell.dart';
 import 'features/warning_overlay.dart';
 import 'state/providers.dart';
+import 'widgets/common.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  trackKeyboardUse();
   LicenseRegistry.addLicense(() async* {
     for (final font in ['Fraunces', 'Inter']) {
       yield LicenseEntryWithLineBreaks([font], await rootBundle.loadString('fonts/$font-OFL.txt'));

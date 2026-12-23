@@ -147,7 +147,7 @@ class _ModeCard extends StatelessWidget {
       OperatingMode.steadyState => (
         'NILM Steady-State · F1 ${m.overallF1.toStringAsFixed(2)}',
         'Disaggregated from the mains sensor alone${m.retiredAt == null ? '' : ' · Branch sensors retired on ${dayMonth(m.retiredAt!)}'}'
-            ' · Model F1 ${m.overallF1.toStringAsFixed(2)}',
+            ' · Model\u00A0F1\u00A0${m.overallF1.toStringAsFixed(2)}',
       ),
       OperatingMode.commissioning => (
         'Commissioning',

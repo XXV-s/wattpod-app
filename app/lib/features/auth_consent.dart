@@ -94,7 +94,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   Widget build(BuildContext context) => _Twilight(
     child: Column(
       children: [
-        Text('WattPod', style: T.hero),
+        Semantics(headingLevel: 1, child: Text('WattPod', style: T.hero)),
         const SizedBox(height: 6),
         Text('Know where your power goes', style: T.body2),
         const SizedBox(height: 32),
@@ -178,7 +178,7 @@ class PrivacyNotice extends StatelessWidget {
     (
       Icons.public,
       'Stored in Singapore',
-      'Your data is stored in the ap-southeast-1 region. No third-party analytics, no ad trackers and no data sales.',
+      'Kept in the ap-southeast-1 region. No third-party analytics, no ad trackers and no data sales.',
     ),
     (
       Icons.person_outline,
@@ -244,7 +244,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
       children: [
         const Eyebrow('PDPA 2024 privacy notice'),
         const SizedBox(height: 8),
-        Text('Your power, your data', style: T.title),
+        Semantics(headingLevel: 1, child: Text('Your power, your data', style: T.title)),
         const SizedBox(height: 16),
         const PrivacyNotice(),
         CheckboxListTile(

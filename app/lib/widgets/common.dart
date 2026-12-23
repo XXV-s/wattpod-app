@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/format.dart';
 import '../core/theme.dart';
 import '../state/providers.dart';
 
@@ -28,7 +31,71 @@ class Eyebrow extends StatelessWidget {
   const Eyebrow(this.text, {super.key});
   final String text;
   @override
-  Widget build(BuildContext context) => Text(text.toUpperCase(), style: T.eyebrow, semanticsLabel: text);
+  Widget build(BuildContext context) => Semantics(
+    headingLevel: 2,
+    child: Text(text.toUpperCase(), style: T.eyebrow, semanticsLabel: text),
+  );
+}
+
+/// True while the person is using the keyboard. Focus rings show only then, never after a click or a touch.
+final keyboardInUse = ValueNotifier(false);
+
+void trackKeyboardUse() {
+  GestureBinding.instance.pointerRouter.addGlobalRoute((e) {
+    if (e is PointerDownEvent) keyboardInUse.value = false;
+  });
+  HardwareKeyboard.instance.addHandler((e) {
+    if (e is KeyDownEvent) keyboardInUse.value = true;
+    return false;
+  });
+}
+
+/// Anything pressable that is not a standard button: gives slightly when pressed and shows a ring for the keyboard.
+class Tappable extends StatefulWidget {
+  const Tappable({super.key, required this.onTap, required this.child, this.selected, this.radius = 999});
+  final VoidCallback onTap;
+  final Widget child;
+  final bool? selected;
+  final double radius;
+  @override
+  State<Tappable> createState() => _TappableState();
+}
+
+class _TappableState extends State<Tappable> {
+  bool _focus = false, _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(widget.radius);
+    return Semantics(
+      button: true,
+      selected: widget.selected,
+      child: AnimatedScale(
+        scale: _down && !MediaQuery.disableAnimationsOf(context) ? 0.96 : 1,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOutCubic,
+        child: ValueListenableBuilder(
+          valueListenable: keyboardInUse,
+          builder: (_, keys, child) => DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: _focus && keys ? const Border.fromBorderSide(BorderSide(color: C.sky, width: 2)) : null,
+            ),
+            child: child,
+          ),
+          child: InkWell(
+            borderRadius: radius,
+            focusColor: Colors.transparent,
+            onTap: widget.onTap,
+            onFocusChange: (v) => setState(() => _focus = v),
+            onHighlightChanged: (v) => setState(() => _down = v),
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class Pill extends StatelessWidget {
@@ -71,18 +138,26 @@ class PrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
-    child: FilledButton(
-      onPressed: busy ? null : onPressed,
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(0, 54),
-        backgroundColor: C.text,
-        foregroundColor: C.canvas,
-        disabledBackgroundColor: C.elevated,
-        disabledForegroundColor: C.text2,
-        shape: const StadiumBorder(),
-        textStyle: T.button,
+    child: ValueListenableBuilder(
+      valueListenable: keyboardInUse,
+      builder: (_, keys, _) => FilledButton(
+        onPressed: busy ? null : onPressed,
+        style:
+            FilledButton.styleFrom(
+              minimumSize: const Size(0, 54),
+              backgroundColor: C.text,
+              foregroundColor: C.canvas,
+              disabledBackgroundColor: C.elevated,
+              disabledForegroundColor: C.text2,
+              shape: const StadiumBorder(),
+              textStyle: T.button,
+            ).copyWith(
+              side: WidgetStateProperty.resolveWith((s) => keys && s.contains(WidgetState.focused) ? focusRing : null),
+            ),
+        child: busy
+            ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+            : Text(text),
       ),
-      child: busy ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(text),
     ),
   );
 }
@@ -95,20 +170,29 @@ class QuietButton extends StatelessWidget {
   final bool busy;
 
   @override
-  Widget build(BuildContext context) => OutlinedButton(
-    onPressed: busy ? null : onPressed,
-    style: OutlinedButton.styleFrom(
-      minimumSize: const Size(0, 46),
-      foregroundColor: color,
-      backgroundColor: C.elevated,
-      side: BorderSide(color: color == C.text ? C.hairline : color.withValues(alpha: 0.4)),
-      shape: const StadiumBorder(),
-      padding: const EdgeInsets.symmetric(horizontal: 18),
-      textStyle: T.label,
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: keyboardInUse,
+    builder: (_, keys, _) => OutlinedButton(
+      onPressed: busy ? null : onPressed,
+      style:
+          OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 46),
+            foregroundColor: color,
+            backgroundColor: C.elevated,
+            shape: const StadiumBorder(),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+            textStyle: T.label,
+          ).copyWith(
+            side: WidgetStateProperty.resolveWith(
+              (s) => keys && s.contains(WidgetState.focused)
+                  ? focusRing
+                  : BorderSide(color: color == C.text ? C.hairline : color.withValues(alpha: 0.4)),
+            ),
+          ),
+      child: busy
+          ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+          : Text(text, textAlign: TextAlign.center),
     ),
-    child: busy
-        ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-        : Text(text, textAlign: TextAlign.center),
   );
 }
 
@@ -127,29 +211,25 @@ class Segmented<V> extends StatelessWidget {
       children: [
         for (final e in options.entries)
           Expanded(
-            child: Semantics(
-              button: true,
+            child: Tappable(
               selected: e.key == value,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(999),
-                onTap: () => onChanged(e.key),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  constraints: const BoxConstraints(minHeight: 40),
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: e.key == value ? C.text : Colors.transparent,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    e.value,
-                    textAlign: TextAlign.center,
-                    style: T.caption.copyWith(
-                      color: e.key == value ? C.canvas : C.text2,
-                      fontWeight: FontWeight.w600,
-                      fontVariations: const [FontVariation('wght', 600)],
-                    ),
+              onTap: () => onChanged(e.key),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                constraints: const BoxConstraints(minHeight: 40),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                decoration: BoxDecoration(
+                  color: e.key == value ? C.text : Colors.transparent,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  e.value,
+                  textAlign: TextAlign.center,
+                  style: T.caption.copyWith(
+                    color: e.key == value ? C.canvas : C.text2,
+                    fontWeight: FontWeight.w600,
+                    fontVariations: const [FontVariation('wght', 600)],
                   ),
                 ),
               ),
@@ -180,7 +260,7 @@ class SwitchRow extends StatelessWidget {
               if (subtitle != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(subtitle!, style: T.caption),
+                  child: Text(unbroken(subtitle!), style: T.caption),
                 ),
             ],
           ),
@@ -200,6 +280,7 @@ class PillSwitch extends StatelessWidget {
   Widget build(BuildContext context) => Switch(
     value: value,
     onChanged: onChanged,
+    padding: EdgeInsets.zero, // lines up with the card's right edge
     activeThumbColor: C.canvas,
     activeTrackColor: C.sky,
     inactiveThumbColor: C.text2,
@@ -331,7 +412,7 @@ class _BarPainter extends CustomPainter {
       canvas.drawRRect(
         bar,
         Paint()
-          ..color = color.withValues(alpha: 0.35)
+          ..color = color.withValues(alpha: 0.22)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
       );
       canvas.drawRRect(bar, Paint()..color = color);
@@ -353,7 +434,7 @@ class _BarPainter extends CustomPainter {
 }
 
 /// Scrolling page with the mood gradient behind the top 320 px.
-/// Phones get one column. Wide windows get two, filled in reading order.
+/// Phones and tablets get one column. Wide windows get two, filled in reading order.
 class PageFrame extends ConsumerWidget {
   const PageFrame({super.key, required this.header, required this.cards, this.controller});
   final Widget header;
@@ -367,7 +448,7 @@ class PageFrame extends ConsumerWidget {
       Mood.caution => C.heroCaution,
       Mood.alert => C.heroAlert,
     };
-    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final wide = MediaQuery.sizeOf(context).width >= wideAt;
     Widget column(Iterable<Widget> items) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -396,11 +477,13 @@ class PageFrame extends ConsumerWidget {
           bottom: false,
           child: SingleChildScrollView(
             controller: controller,
-            // Leaves room for the floating navigation bar.
-            padding: EdgeInsets.fromLTRB(20, 16, 20, 110 + MediaQuery.paddingOf(context).bottom),
+            // Leaves room for the floating navigation bar, which wide windows do not have.
+            padding: wide
+                ? const EdgeInsets.fromLTRB(32, 28, 32, 40)
+                : EdgeInsets.fromLTRB(20, 16, 20, 110 + MediaQuery.paddingOf(context).bottom),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1080),
+                constraints: BoxConstraints(maxWidth: wide ? 1080 : 640),
                 child: column([
                   header,
                   if (wide)
@@ -439,15 +522,35 @@ class Loaded<V> extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('${value.error}', style: T.body2),
-          if (onRetry != null) TextButton(onPressed: onRetry, child: const Text('Try again')),
+          if (onRetry != null) ...[const SizedBox(height: 12), QuietButton('Try again', onPressed: onRetry)],
         ],
       );
     }
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 16),
-      child: Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))),
-    );
+    return const _Skeleton();
   }
+}
+
+/// Holds the space the content will take, so the page does not jump when it arrives.
+class _Skeleton extends StatelessWidget {
+  const _Skeleton();
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Loading',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final width in const [0.45, 1.0, 0.7])
+          FractionallySizedBox(
+            widthFactor: width,
+            child: Container(
+              height: 14,
+              margin: const EdgeInsets.symmetric(vertical: 8),
+              decoration: BoxDecoration(color: C.elevated, borderRadius: BorderRadius.circular(999)),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// Runs something that can fail and tells the person if it did. True when it worked.

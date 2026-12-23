@@ -100,6 +100,7 @@ class _LoadCardState extends ConsumerState<LoadCard> {
                     ],
                   ),
                 ),
+                const SizedBox(width: 12),
                 PillSwitch(
                   value: on,
                   onChanged: r == null || !online || _wanted != null
@@ -252,6 +253,7 @@ class _TimingState extends State<_Timing> {
       Expanded(
         child: Slider(
           value: _drag ?? widget.value.toDouble(),
+          semanticFormatterCallback: (v) => '${widget.name} ${v.round()}',
           min: widget.min,
           max: widget.max,
           onChanged: (v) => setState(() => _drag = v),
@@ -324,7 +326,7 @@ class _Timeline extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(l.title, style: T.label),
-                                if (l.detail.isNotEmpty) Text(l.detail, style: T.body2),
+                                if (l.detail.isNotEmpty) Text(unbroken(l.detail), style: T.body2),
                                 const SizedBox(height: 2),
                                 Text(when(l.at, DateTime.now()), style: T.caption),
                               ],

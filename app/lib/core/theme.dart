@@ -25,10 +25,16 @@ abstract final class C {
   static const heroAlert = [Color(0xFF431D22), Color(0xFF1B1316), canvas];
 }
 
+/// Windows at least this wide get a side rail and two columns.
+const wideAt = 1000.0;
+
+/// Drawn 2 px clear of a control when the keyboard is on it, so it shows on white and dark fills alike.
+const focusRing = BorderSide(color: C.sky, width: 2, strokeAlign: 3);
+
 abstract final class T {
   static TextStyle _serif(double size, double height, double weight) => TextStyle(
     fontFamily: 'Fraunces',
-    letterSpacing: 0,
+    letterSpacing: size * -0.015,
     fontSize: size,
     height: height,
     color: C.text,
@@ -60,6 +66,7 @@ abstract final class T {
 
 ThemeData buildTheme() => ThemeData(
   brightness: Brightness.dark,
+  visualDensity: VisualDensity.standard, // desktop browsers would otherwise shrink every button
   scaffoldBackgroundColor: C.canvas,
   fontFamily: 'Inter',
   splashFactory: InkSparkle.splashFactory,
@@ -93,7 +100,14 @@ ThemeData buildTheme() => ThemeData(
     backgroundColor: C.elevated,
     contentTextStyle: T.body,
     behavior: SnackBarBehavior.floating,
+    insetPadding: const EdgeInsets.fromLTRB(20, 0, 20, 96), // clear of the navigation bar
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
   ),
-  sliderTheme: const SliderThemeData(activeTrackColor: C.sky, thumbColor: C.text, inactiveTrackColor: C.track),
+  sliderTheme: SliderThemeData(
+    activeTrackColor: C.sky,
+    thumbColor: C.text,
+    inactiveTrackColor: C.track,
+    padding: EdgeInsets.symmetric(vertical: 14), // the track lines up with the text above it
+    tickMarkShape: SliderTickMarkShape.noTickMark,
+  ),
 );
