@@ -36,7 +36,7 @@ export class App {
     const a = new App();
     Object.assign(a, { page, context, errors: [], outside: [] });
     page.on("pageerror", (e) => a.errors.push(String(e)));
-    page.on("console", (m) => m.type() === "error" && a.errors.push(m.text()));
+    page.on("console", (m) => m.type() === "error" && a.errors.push(`${m.text()} ${m.location()?.url ?? ""}`.trim()));
     await page.setRequestInterception(true);
     page.on("request", (r) => {
       const host = new URL(r.url()).host;

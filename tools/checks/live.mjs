@@ -1,6 +1,9 @@
 // The app, the local backend and the simulated pod working together, end to end.
 // Three independent parts, each with its own household, pod and browser. No argument runs all of them together.
 import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { App, PHONE, launch, sleep } from "./browser.mjs";
 import { asAdmin, call, newHousehold, stack } from "../local.mjs";
@@ -110,12 +113,24 @@ try {
 
     await a.tab("Settings");
     const dl = await a.page.createCDPSession();
-    await dl.send("Browser.setDownloadBehavior", { behavior: "deny", eventsEnabled: true, browserContextId: a.context.id });
-    const files = []; dl.on("Browser.downloadWillBegin", (e) => files.push(e.suggestedFilename));
-    await a.tap("Export CSV", { role: "button" }); const t = Date.now(); await until(() => files.length === 1, "CSV download", 30000); // the first call also starts the function
-    const first = Date.now() - t;
-    await a.tap("Export JSON", { role: "button" }); await until(() => files.length === 2, "JSON download");
-    ok(`exports download: ${files.join(", ")} (first call ${(first / 1000).toFixed(1)} s)`);
+    const dir = mkdtempSync(join(tmpdir(), "wattpod-export-"));
+    await dl.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dir, eventsEnabled: true, browserContextId: a.context.id });
+    const names = {}, done = []; // names of the files that have finished
+    dl.on("Browser.downloadWillBegin", (e) => (names[e.guid] = e.suggestedFilename));
+    dl.on("Browser.downloadProgress", (e) => e.state === "completed" && done.push(names[e.guid]));
+    const save = async (kind) => {
+      await a.tap(`Export ${kind.toUpperCase()}`, { role: "button" });
+      await until(() => done.some((f) => f.endsWith("." + kind)), kind + " download", 30000); // the first call may start the function
+      return readFileSync(join(dir, done.find((f) => f.endsWith("." + kind))), "utf8");
+    };
+    const csv = await save("csv"), whole = JSON.parse(await save("json"));
+    rmSync(dir, { recursive: true });
+    if (whole.email !== h.email || whole.devices.length !== 1 || whole.devices[0].device_code !== h.code) throw new Error("the JSON export is not this person's data");
+    if (!csv.includes(h.code) || !csv.includes(h.userId)) throw new Error("the CSV export is missing this person's data");
+    const ids = new Set(JSON.stringify(whole).match(/"user_id":"[^"]+"/g));
+    if (ids.size !== 1 || ![...ids][0].includes(h.userId)) throw new Error("the export holds someone else's rows");
+    if (/api_key_hash/.test(csv + JSON.stringify(whole))) throw new Error("the export leaks the pod key hash");
+    ok("both exports open and hold this person's data only: " + done.join(", "));
 
     pod.kill(); await sleep(500);
     await a.tap("Delete Account & All Data", { role: "button" });
@@ -131,6 +146,8 @@ try {
     if (again.status === 200) throw new Error("the login still works");
     ok("deleting the account leaves no rows and no login");
   }
+  // Logging out a login that was just deleted is refused by the server, and the library ignores that by design.
+  if (part === "data") a.errors = a.errors.filter((e) => !/403 .*\/auth\/v1\/logout\?scope=local$/.test(e));
   if (a.errors.length) throw new Error("the app threw errors: " + a.errors.join("\n"));
 } catch (e) {
   console.log("FAILED", `[${part}]`, e.message);
