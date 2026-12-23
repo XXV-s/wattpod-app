@@ -1,0 +1,1 @@
+-- No seed data. Run `node tools/new_household.mjs` to create a local test login with a paired pod.

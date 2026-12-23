@@ -1,0 +1,23 @@
+{
+  "name": "wattpod-app",
+  "version": "1.0.0",
+  "description": "WattPod backend, simulator and checks",
+  "scripts": {
+    "config": "node tools/app_config.mjs",
+    "household": "node tools/new_household.mjs",
+    "pod": "node tools/device_sim.mjs",
+    "test:db": "supabase test db",
+    "check:demo": "node tools/checks/demo.mjs",
+    "check:live": "node tools/checks/live.mjs",
+    "check:contract": "node tools/checks/contract.mjs",
+    "check:isolation": "node tools/checks/isolation.mjs",
+    "check:latency": "node tools/checks/latency.mjs",
+    "screenshots": "node tools/checks/screenshots.mjs"
+  },
+  "type": "commonjs",
+  "devDependencies": {
+    "puppeteer-core": "^26.3.0",
+    "supabase": "^3.8.0"
+  },
+  "private": true
+}
